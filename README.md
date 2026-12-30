@@ -4,16 +4,22 @@ Planning poker do time: salas em tempo real, votação escondida até a revelaç
 
 ## Como funciona
 
-- **Criar sala**: quem cria é a **host (PO)**. A chave de host fica guardada no navegador dela; só ela muda cards, fases, notas e integrações.
-  Para abrir como host em outro aparelho: clique no bloco da sprint › “Copiar link de host” (não mande esse link pro time).
-- **Time**: entra pelo link da sala, escolhe nick, ícone e cor (ou “Sortear”). Dá pra entrar só como observador.
-- **Rodada**: Discutir → Votar → Revelar. Cartas de 4 a 30, ou qualquer número em “Digitar valor” (aceita ,5).
-  Os votos ficam escondidos no servidor até a PO revelar.
-- **Nota final**: a PO confirma (vem sugerida a média) e passa pro próximo card.
-- **Ajustes pra descrição**: a PO anota o que precisa mudar no card; sai no export.
-- **Cards**: adicionar, editar, reordenar e remover; importar `.md` (cada `##` vira um card; `PLA-3782` ou `[T07]` no começo vira o número; `[TAG]` vira tag); exportar `.md` com notas e votos.
-- **Jira**: puxa issues por JQL e grava os story points das notas fechadas.
-- **Outline**: importa cards de um documento e publica o resumo da sessão.
+**Host (PO)**
+1. Cria a sala (nome, número da sprint, início e fim).
+2. Cai no lobby: copia o link do time, importa os cards (.md ou Outline) e vê as pessoas chegando.
+3. Clica em **Iniciar planning** quando quiser (sem mínimo de pessoas).
+4. Conduz cada card: Discutir → Votar → Revelar → fecha a nota → próximo card. A PO não vota.
+5. Quando todos os cards têm nota, aparece **Finalizar planning**: manda pro Jira e atualiza o Outline, ou baixa o `.md`.
+   Dá pra exportar o que já foi definido a qualquer momento pelo botão **Exportar** no topo.
+
+A chave de host fica guardada no navegador de quem criou a sala. Para abrir como host em outro aparelho: clique no bloco da sprint › “Copiar link de host” (não mande esse link pro time).
+
+**Time**
+1. Abre o link e escolhe nick, avatar em pixel art, cor e verso da carta (tudo obrigatório; fica salvo no navegador pra próxima planning).
+2. Espera a PO iniciar, vota com as cartas de 4 a 30 ou digita qualquer número (aceita ,5).
+   Os votos ficam escondidos no servidor até a PO revelar.
+
+**Cards**: importar vários `.md` de uma vez (cada `##` vira um card; `PLA-3782` ou `[T07]` no começo vira o número; `[TAG]` vira tag), editar, reordenar, remover (dentro de “Editar”), anotar ajustes pra descrição.
 
 As salas expiram depois de 120 dias sem uso.
 
@@ -38,6 +44,8 @@ npm run typecheck
    A Vercel cria sozinha `KV_REST_API_URL` e `KV_REST_API_TOKEN`.
 3. (Opcional) Em **Settings › Environment Variables**, adicione as do Jira e do Outline (veja `.env.example`).
 4. Faça um novo deploy (**Deployments › Redeploy**) para pegar as variáveis.
+5. Abra `https://SEU-APP.vercel.app/api/health`: deve mostrar `"storage": "redis"` e `"working": true`.
+   Se mostrar `"memory"`, o banco não está ligado ao projeto (veja `similarVariables`, que lista só os nomes das variáveis encontradas).
 
 O plano grátis da Upstash (500 mil comandos/mês) aguenta várias planning por semana: a tela consulta a sala a cada 1,5 s (15 s com a aba em segundo plano) e cada consulta é um comando.
 

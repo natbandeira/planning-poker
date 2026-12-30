@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Card, Sprint } from "@/lib/types";
-import { Modal } from "./ui";
+import { Confirm, I, Modal, Svg, useCopy } from "./ui";
 
 const toIso = (br: string) => {
   const m = br.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -12,12 +12,15 @@ const toBr = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
 export function CardEditor({
   card,
   onSave,
+  onDelete,
   onClose,
 }: {
   card: Card | null;
   onSave: (c: { key: string; title: string; tags: string[]; url?: string; description: string }) => Promise<void>;
+  onDelete?: () => Promise<void>;
   onClose: () => void;
 }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [key, setKey] = useState(card?.key ?? "");
   const [title, setTitle] = useState(card?.title ?? "");
   const [tags, setTags] = useState(card?.tags.join(", ") ?? "");
@@ -67,11 +70,27 @@ export function CardEditor({
           <span>Descrição (markdown)</span>
           <textarea className="input mono" rows={10} value={description} onChange={(e) => setDescription(e.target.value)} />
         </label>
-        <div className="row" style={{ justifyContent: "flex-end" }}>
+        <div className="row">
+          {card && onDelete && (
+            <button type="button" className="link-btn" style={{ color: "var(--danger)" }} onClick={() => setConfirmDelete(true)}>
+              <Svg d={I.trash} size={14} /> Remover da sessão
+            </button>
+          )}
+          <span className="grow" />
           <button type="button" className="btn" onClick={onClose}>Cancelar</button>
           <button className="btn btn-primary" disabled={busy || !title.trim()}>{card ? "Salvar" : "Adicionar card"}</button>
         </div>
       </form>
+      {confirmDelete && onDelete && (
+        <Confirm
+          title="Remover este card?"
+          text="Ele sai da sessão e os votos dele também são apagados."
+          confirm="Remover"
+          danger
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={() => onDelete().then(onClose, () => {})}
+        />
+      )}
     </Modal>
   );
 }
@@ -82,15 +101,14 @@ export function SprintEditor({
   hostLink,
   onSave,
   onClose,
-  onCopy,
 }: {
   name: string;
   sprint: Sprint;
   hostLink: string;
   onSave: (v: { name: string; sprint: Sprint }) => Promise<void>;
   onClose: () => void;
-  onCopy: (text: string, msg: string) => void;
 }) {
+  const { copied, copy } = useCopy();
   const [n, setN] = useState(name);
   const [num, setNum] = useState(sprint.number);
   const [start, setStart] = useState(toIso(sprint.start));
@@ -132,7 +150,7 @@ export function SprintEditor({
         <div className="integ">
           <strong style={{ fontSize: 14 }}>Abrir como host em outro aparelho</strong>
           <p className="muted small" style={{ margin: 0 }}>Este link dá poderes de host. Não mande pro time: o link normal da sala está no botão “Copiar link da sala”.</p>
-          <button type="button" className="btn btn-sm" onClick={() => onCopy(hostLink, "Link de host copiado")}>Copiar link de host</button>
+          <button type="button" className="btn btn-sm" onClick={() => copy(hostLink)}>{copied ? "Copiado!" : "Copiar link de host"}</button>
         </div>
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button type="button" className="btn" onClick={onClose}>Cancelar</button>
