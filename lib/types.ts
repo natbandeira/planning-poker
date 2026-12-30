@@ -29,6 +29,8 @@ export interface Participant {
   icon: number;
   color: number;
   observer: boolean;
+  /** verso da carta escolhido */
+  back: number;
   lastSeen: number;
 }
 
@@ -43,6 +45,10 @@ export interface RoomMeta {
 export interface RoomState {
   phase: Phase;
   currentCardId: string | null;
+  /** a host abriu a planning (antes disso, todo mundo fica no lobby) */
+  started: boolean;
+  /** a host encerrou a planning */
+  finished: boolean;
 }
 
 /** O que o servidor devolve para o navegador. Votos da rodada aberta vêm mascarados. */
@@ -52,6 +58,8 @@ export interface RoomView {
   sprint: Sprint;
   phase: Phase;
   currentCardId: string | null;
+  started: boolean;
+  finished: boolean;
   cards: Card[];
   /** todo mundo que já entrou; active = deu sinal nos últimos 90 s */
   participants: (Participant & { active: boolean })[];

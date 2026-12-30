@@ -44,7 +44,7 @@ export async function loadRoom(id: string): Promise<Room> {
   }
   return {
     meta: parse<RoomMeta>(h.meta, null as unknown as RoomMeta),
-    state: parse<RoomState>(h.state, { phase: "discuss", currentCardId: null }),
+    state: { phase: "discuss", currentCardId: null, started: false, finished: false, ...parse<Partial<RoomState>>(h.state, {}) },
     cards: parse<Card[]>(h.cards, []),
     participants,
     votes,
@@ -61,7 +61,7 @@ export function requireHost(room: Room, hostKey: string | null | undefined) {
 
 export function toView(room: Room, pid: string | null, hostKey: string | null): RoomView {
   const now = Date.now();
-  const { phase, currentCardId } = room.state;
+  const { phase, currentCardId, started, finished } = room.state;
   const votes: RoomView["votes"] = {};
   for (const [cardId, byPid] of Object.entries(room.votes)) {
     const hidden = cardId === currentCardId && phase !== "reveal";
@@ -75,6 +75,8 @@ export function toView(room: Room, pid: string | null, hostKey: string | null): 
     sprint: room.meta.sprint,
     phase,
     currentCardId,
+    started,
+    finished,
     cards: room.cards,
     participants: room.participants
       .map((p) => ({ ...p, active: now - p.lastSeen < ACTIVE_MS }))
@@ -108,7 +110,7 @@ export async function createRoom(input: { name?: string; sprint?: Partial<Sprint
     createdAt: Date.now(),
     hostKeyHash: sha256(hostKey),
   };
-  const state: RoomState = { phase: "discuss", currentCardId: null };
+  const state: RoomState = { phase: "discuss", currentCardId: null, started: false, finished: false };
   await getStore().hset(roomKey(id), {
     meta: JSON.stringify(meta),
     state: JSON.stringify(state),
@@ -127,6 +129,7 @@ export async function upsertParticipant(room: Room, p: Omit<Participant, "lastSe
     icon: Math.max(0, Math.min(63, Math.floor(p.icon) || 0)),
     color: Math.max(0, Math.min(15, Math.floor(p.color) || 0)),
     observer: !!p.observer,
+    back: Math.max(0, Math.min(31, Math.floor(p.back) || 0)),
     lastSeen: Date.now(),
   };
   await getStore().hset(roomKey(room.meta.id), { [`p:${p.id}`]: JSON.stringify(value) });
@@ -156,12 +159,14 @@ export async function leave(room: Room, pid: string) {
   await deactivate(room, pid);
 }
 
-export async function castVote(room: Room, pid: string, value: number | null) {
+export async function castVote(room: Room, pid: string, value: number | null, expectedCardId?: string) {
   const me = room.participants.find((p) => p.id === pid);
   if (!me) throw new HttpError(403, "Entre na sala antes de votar");
   if (me.observer) throw new HttpError(403, "Quem só observa não vota");
   const cardId = room.state.currentCardId;
+  if (!room.state.started || room.state.finished) throw new HttpError(409, "A planning não está rolando");
   if (!cardId) throw new HttpError(409, "Nenhum card em votação");
+  if (expectedCardId && expectedCardId !== cardId) throw new HttpError(409, "O card mudou, escolha de novo");
   if (room.state.phase !== "vote") throw new HttpError(409, "A votação não está aberta");
   const field = `v:${cardId}:${pid}`;
   if (value === null) {
@@ -206,7 +211,7 @@ function findCard(room: Room, cardId: unknown): Card {
 }
 
 export type HostAction =
-  | { type: "setPhase"; phase: Phase }
+  | { type: "setPhase"; phase: Phase; cardId?: string }
   | { type: "selectCard"; cardId: string }
   | { type: "nextCard" }
   | { type: "addCards"; cards: Partial<Card>[]; replace?: boolean }
@@ -218,7 +223,10 @@ export type HostAction =
   | { type: "removeNote"; cardId: string; noteId: string }
   | { type: "resetVotes"; cardId: string }
   | { type: "updateRoom"; name?: string; sprint?: Partial<Sprint> }
-  | { type: "kick"; pid: string };
+  | { type: "kick"; pid: string }
+  | { type: "start" }
+  | { type: "finish" }
+  | { type: "reopen" };
 
 export async function applyHostAction(room: Room, a: HostAction) {
   const store = getStore();
@@ -227,19 +235,20 @@ export async function applyHostAction(room: Room, a: HostAction) {
     case "setPhase": {
       if (!["discuss", "vote", "reveal"].includes(a.phase)) throw new HttpError(400, "Fase inválida");
       if (!room.state.currentCardId && a.phase !== "discuss") throw new HttpError(409, "Escolha um card antes");
+      if (a.cardId && a.cardId !== room.state.currentCardId) throw new HttpError(409, "O card mudou, tente de novo");
       room.state.phase = a.phase;
       return saveState(room);
     }
     case "selectCard": {
       findCard(room, a.cardId);
-      room.state = { currentCardId: a.cardId, phase: "discuss" };
+      room.state = { ...room.state, currentCardId: a.cardId, phase: "discuss" };
       return saveState(room);
     }
     case "nextCard": {
       const idx = room.cards.findIndex((c) => c.id === room.state.currentCardId);
       const after = room.cards.slice(idx + 1).find((c) => c.final === null);
       const next = after || room.cards.find((c) => c.final === null && c.id !== room.state.currentCardId);
-      room.state = { currentCardId: next ? next.id : room.state.currentCardId, phase: "discuss" };
+      room.state = { ...room.state, currentCardId: next ? next.id : room.state.currentCardId, phase: "discuss" };
       return saveState(room);
     }
     case "addCards": {
@@ -247,7 +256,7 @@ export async function applyHostAction(room: Room, a: HostAction) {
       const incoming = a.cards.slice(0, 200).map(makeCard);
       if (a.replace) {
         room.cards = incoming;
-        room.state = { currentCardId: incoming[0]?.id ?? null, phase: "discuss" };
+        room.state = { ...room.state, currentCardId: incoming[0]?.id ?? null, phase: "discuss" };
         await saveState(room);
       } else {
         // não duplica a mesma chave: atualiza o card existente
@@ -269,7 +278,7 @@ export async function applyHostAction(room: Room, a: HostAction) {
       const voteFields = Object.keys(room.votes[a.cardId] || {}).map((pid) => `v:${a.cardId}:${pid}`);
       await store.hdel(key, ...voteFields);
       if (room.state.currentCardId === a.cardId) {
-        room.state = { currentCardId: room.cards.find((c) => c.final === null)?.id ?? room.cards[0]?.id ?? null, phase: "discuss" };
+        room.state = { ...room.state, currentCardId: room.cards.find((c) => c.final === null)?.id ?? room.cards[0]?.id ?? null, phase: "discuss" };
         await saveState(room);
       }
       return saveCards(room);
@@ -332,6 +341,22 @@ export async function applyHostAction(room: Room, a: HostAction) {
         };
       }
       return saveMeta(room);
+    }
+    case "start": {
+      room.state.started = true;
+      room.state.finished = false;
+      if (!room.state.currentCardId) room.state.currentCardId = room.cards.find((c) => c.final === null)?.id ?? room.cards[0]?.id ?? null;
+      return saveState(room);
+    }
+    case "finish": {
+      room.state.finished = true;
+      room.state.phase = "discuss";
+      return saveState(room);
+    }
+    case "reopen": {
+      room.state.finished = false;
+      room.state.started = true;
+      return saveState(room);
     }
     case "kick": {
       return deactivate(room, a.pid);

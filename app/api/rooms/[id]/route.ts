@@ -27,7 +27,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
   switch (b.action) {
     case "join": {
       if (!pid) throw new HttpError(400, "Identificador inválido");
-      const p = await upsertParticipant(room, { id: pid, nick: String(b.nick || ""), icon: Number(b.icon), color: Number(b.color), observer: !!b.observer });
+      const p = await upsertParticipant(room, { id: pid, nick: String(b.nick || ""), icon: Number(b.icon), color: Number(b.color), observer: !!b.observer, back: Number(b.back) });
       const i = room.participants.findIndex((x) => x.id === pid);
       if (i >= 0) room.participants[i] = p;
       else room.participants.push(p);
@@ -37,7 +37,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
       if (!pid) throw new HttpError(400, "Identificador inválido");
       const value = b.value === null ? null : parseNumber(b.value);
       if (b.value !== null && value === null) throw new HttpError(400, "Voto inválido");
-      await castVote(room, pid, value);
+      await castVote(room, pid, value, typeof b.cardId === "string" ? b.cardId : undefined);
       break;
     }
     case "leave": {

@@ -8,6 +8,7 @@ export interface Profile {
   nick: string;
   icon: number;
   color: number;
+  back: number;
 }
 
 const ls = {
@@ -45,7 +46,7 @@ export function getPid(): string {
 export function getProfile(): Profile | null {
   try {
     const p = JSON.parse(ls.get("zp:profile") || "null");
-    return p && typeof p.nick === "string" ? p : null;
+    return p && typeof p.nick === "string" ? { back: 0, ...p } : null;
   } catch {
     return null;
   }
@@ -140,13 +141,19 @@ export function useRoom(roomId: string, pid: string | null, hostKey: string | nu
     };
   }, [refresh]);
 
-  /** Envia uma ação e já mostra a sala que o servidor devolveu. */
+  /** Envia uma ação e já mostra a sala que o servidor devolveu. As ações vão em fila, uma de cada vez. */
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const act = useCallback(
-    async (payload: Record<string, unknown>) => {
-      const n = ++seq.current;
-      const v = await api<RoomView>(`/api/rooms/${roomId}`, { body: { pid, ...payload }, hostKey });
-      accept(n, v);
-      return v;
+    (payload: Record<string, unknown>) => {
+      const run = async () => {
+        const n = ++seq.current;
+        const v = await api<RoomView>(`/api/rooms/${roomId}`, { body: { pid, ...payload }, hostKey });
+        accept(n, v);
+        return v;
+      };
+      const p = queue.current.then(run, run);
+      queue.current = p.catch(() => {});
+      return p;
     },
     [roomId, pid, hostKey, accept],
   );
