@@ -1,8 +1,8 @@
 "use client";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { useEffect } from "react";
-import { COLORS, ICONS } from "@/lib/constants";
+import { useCallback, useEffect, useState } from "react";
+import { CARD_BACKS, COLORS, avatarRects } from "@/lib/constants";
 
 export function Svg({ d, size = 20, stroke = 2 }: { d: string; size?: number; stroke?: number }) {
   return (
@@ -32,14 +32,51 @@ export const I = {
   x: "M6 6l12 12M18 6 6 18",
   tools: "M14 6l4 4M4 20l6-6M14.5 3.5a4 4 0 0 0 6 6L18 12l-6-6z",
   logout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11",
+  check: "M5 12l5 5L20 7",
+  users: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3",
+  play: "M7 4l13 8-13 8z",
+  doc: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7",
+  jira: "M12 3l9 9-9 9-9-9zM12 8.5 15.5 12 12 15.5 8.5 12z",
+  flagEnd: "M5 21V4M5 4h13l-3 4 3 4H5",
 };
 
-export function Avatar({ icon, color, size = 36 }: { icon: number; color: number; size?: number }) {
+export function Avatar({ icon, color, size = 36, radius }: { icon: number; color: number; size?: number; radius?: number }) {
+  const px = Math.round(size * 0.78);
   return (
-    <span className="avatar" style={{ width: size, height: size, background: COLORS[color % COLORS.length][1] }}>
-      <Svg d={ICONS[icon % ICONS.length][1]} size={Math.round(size * 0.55)} />
+    <span className="avatar" style={{ width: size, height: size, borderRadius: radius ?? Math.round(size * 0.28), background: COLORS[color % COLORS.length][1], borderWidth: size < 24 ? 1.5 : 2 }}>
+      <svg width={px} height={px} viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
+        {avatarRects(icon).map((r, i) => (
+          <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.c} />
+        ))}
+      </svg>
     </span>
   );
+}
+
+export function CardBackFace({ back, width = 66, height = 90, style }: { back: number; width?: number; height?: number; style?: React.CSSProperties }) {
+  const b = CARD_BACKS[((back % CARD_BACKS.length) + CARD_BACKS.length) % CARD_BACKS.length];
+  const icon = Math.round(Math.min(width, height) * 0.42);
+  return (
+    <span className="cardback" style={{ width, height, background: b.bg, color: b.fg, ...style }} aria-hidden="true">
+      {b.icon && <Svg d={b.icon} size={icon} stroke={2.2} />}
+      {b.text && <b style={{ fontSize: Math.round(icon * 0.7) }}>{b.text}</b>}
+    </span>
+  );
+}
+
+/** Copiar com aviso no próprio botão (sem toast). */
+export function useCopy() {
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = useCallback((text: string, id = "default") => {
+    navigator.clipboard.writeText(text).then(
+      () => {
+        setCopied(id);
+        setTimeout(() => setCopied((c) => (c === id ? null : c)), 1800);
+      },
+      () => window.prompt("Copie o link:", text),
+    );
+  }, []);
+  return { copied, copy };
 }
 
 export function Logo() {
@@ -67,7 +104,7 @@ export function Markdown({ text }: { text: string }) {
   );
 }
 
-export function Modal({ title, onClose, wide, children, badge }: { title: string; onClose: () => void; wide?: boolean; children: React.ReactNode; badge?: React.ReactNode }) {
+export function Modal({ title, onClose, wide, narrow, children, badge }: { title: string; onClose: () => void; wide?: boolean; narrow?: boolean; children: React.ReactNode; badge?: React.ReactNode }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -75,7 +112,7 @@ export function Modal({ title, onClose, wide, children, badge }: { title: string
   }, [onClose]);
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={"modal panel" + (wide ? " wide" : "")} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={"modal panel" + (wide ? " wide" : narrow ? " narrow" : "")} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
           {badge}
@@ -89,13 +126,48 @@ export function Modal({ title, onClose, wide, children, badge }: { title: string
   );
 }
 
-export function Toast({ msg, err, onDone }: { msg: string; err?: boolean; onDone: () => void }) {
-  useEffect(() => {
-    const t = setTimeout(onDone, err ? 6000 : 3000);
-    return () => clearTimeout(t);
-  }, [msg, err, onDone]);
+export function Confirm({
+  title,
+  text,
+  confirm,
+  danger,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  text: React.ReactNode;
+  confirm: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
   return (
-    <div className={"toast" + (err ? " err" : "")} role="status" aria-live="polite">
+    <Modal title={title} onClose={onClose} narrow>
+      <p className="muted" style={{ margin: 0 }}>{text}</p>
+      <div className="row" style={{ justifyContent: "flex-end" }}>
+        <button className="btn" onClick={onClose} autoFocus>Cancelar</button>
+        <button
+          className={"btn " + (danger ? "btn-danger" : "btn-primary")}
+          onClick={() => {
+            onConfirm();
+            onClose();
+          }}
+        >
+          {confirm}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Só para erros; ações que dão certo aparecem na própria tela. */
+export function Toast({ msg, onDone }: { msg: string; onDone: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 6000);
+    return () => clearTimeout(t);
+  }, [msg, onDone]);
+  return (
+    <div className="toast" role="alert">
       {msg}
     </div>
   );
