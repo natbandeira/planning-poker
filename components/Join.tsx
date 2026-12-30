@@ -61,12 +61,12 @@ export function Join({
             <h1>Quem vai jogar hoje?</h1>
           </div>
           <button type="button" className="btn" onClick={shuffle}>
-            <Svg d={I.dice} size={16} /> Sortear tudo
+            <Svg d={I.dice} size={18} /> Aleatório
           </button>
         </div>
 
         <div className="row" style={{ gap: 18 }}>
-          {icon !== null && color !== null ? (
+          {icon !== null ? (
             <Avatar icon={icon} color={color} size={80} radius={18} />
           ) : (
             <span className="avatar" style={{ width: 80, height: 80, borderRadius: 18, borderStyle: "dashed", borderColor: "var(--line-strong)", color: "var(--muted)", fontSize: 28 }}>?</span>
@@ -75,7 +75,6 @@ export function Join({
             <span>Seu nick <em>*</em></span>
             <input className="input" style={{ height: 50, fontSize: 18 }} value={nick} onChange={(e) => setNick(e.target.value)} maxLength={16} autoFocus required />
           </label>
-          {back !== null && <CardBackFace back={back} width={58} height={80} />}
         </div>
 
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -85,7 +84,7 @@ export function Join({
           <div className="pick-grid">
             {AVATARS.map(([label], i) => (
               <button key={label} type="button" className="pick" aria-label={label} title={label} aria-pressed={icon === i} onClick={() => setIcon(i)} style={icon === i && color !== null ? { background: COLORS[color][1] } : undefined}>
-                <Avatar icon={i} color={color ?? 0} size={40} radius={8} />
+                <Avatar icon={i} color={color} size={40} radius={8} />
               </button>
             ))}
           </div>
@@ -118,7 +117,7 @@ export function Join({
 
         {err && <p style={{ color: "var(--danger)", margin: 0 }}>{err}</p>}
         <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-          <span className="req">{ready ? "Fica salvo neste navegador pra próxima planning." : `Falta: ${missing.join(", ")}`}</span>
+          <span className="req">{ready ? "" : `Falta: ${missing.join(", ")}`}</span>
           <div className="row">
             {onCancel && (
               <button type="button" className="btn" onClick={onCancel}>Cancelar</button>

@@ -24,7 +24,7 @@ export const I = {
   ext: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
   edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   cal: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
-  dice: "M4 4h16v16H4zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01",
+  dice: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01",
   upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
   download: "M12 4v12M7 11l5 5 5-5M4 20h16",
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
@@ -40,10 +40,10 @@ export const I = {
   flagEnd: "M5 21V4M5 4h13l-3 4 3 4H5",
 };
 
-export function Avatar({ icon, color, size = 36, radius }: { icon: number; color: number; size?: number; radius?: number }) {
+export function Avatar({ icon, color, size = 36, radius }: { icon: number; color: number | null; size?: number; radius?: number }) {
   const px = Math.round(size * 0.78);
   return (
-    <span className="avatar" style={{ width: size, height: size, borderRadius: radius ?? Math.round(size * 0.28), background: COLORS[color % COLORS.length][1], borderWidth: size < 24 ? 1.5 : 2 }}>
+    <span className="avatar" style={{ width: size, height: size, borderRadius: radius ?? Math.round(size * 0.28), background: color === null ? "#232b45" : COLORS[color % COLORS.length][1], borderWidth: size < 24 ? 1.5 : 2 }}>
       <svg width={px} height={px} viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
         {avatarRects(icon).map((r, i) => (
           <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.c} />
