@@ -22,10 +22,30 @@ export interface HashStore {
 const TTL_DAYS = 120;
 export const ROOM_TTL_SECONDS = TTL_DAYS * 24 * 60 * 60;
 
+/**
+ * Acha as credenciais do Upstash. A Vercel pode criar as variáveis com um prefixo
+ * (ex.: STORAGE_KV_REST_API_URL), então aceita qualquer prefixo.
+ */
+export function redisEnv(): { url: string; token: string; urlVar: string } | null {
+  const env = process.env;
+  const names = Object.keys(env);
+  const candidates = [
+    ...["KV_REST_API_URL", "UPSTASH_REDIS_REST_URL"].filter((n) => env[n]),
+    ...names.filter((n) => /_(KV_REST_API_URL|UPSTASH_REDIS_REST_URL|REDIS_REST_URL)$/.test(n) && env[n]),
+  ];
+  for (const urlVar of candidates) {
+    const tokenVar = urlVar.replace(/URL$/, "TOKEN");
+    const url = env[urlVar]?.trim();
+    const token = env[tokenVar]?.trim();
+    if (url && token && /^https:\/\//.test(url)) return { url, token, urlVar };
+  }
+  return null;
+}
+
 function redisFromEnv(): Redis | null {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
+  const found = redisEnv();
+  if (!found) return null;
+  const { url, token } = found;
   // automaticDeserialization desligada: guardamos strings e fazemos JSON.parse nós mesmos.
   return new Redis({ url, token, automaticDeserialization: false });
 }
