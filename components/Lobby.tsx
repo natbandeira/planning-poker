@@ -3,6 +3,7 @@ import type { RoomView } from "@/lib/types";
 import { fmt } from "@/lib/format";
 import { Avatar, CardBackFace, I, Svg, useCopy } from "./ui";
 import { TopBar } from "./TopBar";
+import { Parade } from "./Parade";
 
 function People({ view, pid }: { view: RoomView; pid?: string }) {
   const people = view.participants.filter((p) => p.active);
@@ -51,7 +52,7 @@ export function HostLobby({
             <div>
               <div className="kicker" style={{ color: "var(--cyan)" }}>Passo 1</div>
               <h1 style={{ fontSize: 28 }}>Chame o time</h1>
-              <p className="muted" style={{ margin: "4px 0 0" }}>Mande este link no chat. Quem abrir escolhe nick e avatar e aparece aqui embaixo.</p>
+              <p className="muted" style={{ margin: "4px 0 0" }}>Mande este link no chat.</p>
             </div>
             <div className="share">
               <code>{link}</code>
@@ -147,6 +148,7 @@ export function Finished({ view, pid, onExport, onReopen }: { view: RoomView; pi
   const total = view.cards.reduce((n, c) => n + (c.final ?? 0), 0);
   return (
     <div className="app">
+      <Parade view={view} />
       <TopBar view={view} pid={pid} />
       <main className="center-page" style={{ minHeight: "auto", alignItems: "flex-start" }}>
         <div className="lobby" style={{ maxWidth: 760 }}>
